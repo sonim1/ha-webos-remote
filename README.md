@@ -24,8 +24,9 @@ SECURITY.md before making changes. Use the published stable release.
 
 1. Inspect my existing setup first: Home Assistant installation type,
    CPU architecture, HACS configuration, existing Bridge/card installs,
-   and whether the dashboard uses HTTP or HTTPS. This repository's app
-   installation requires Home Assistant OS on aarch64 or amd64.
+   whether the built-in LG webOS TV integration is enabled, and whether
+   the dashboard uses HTTP or HTTPS. This repository's app installation
+   requires Home Assistant OS on aarch64 or amd64.
 2. Check the TV model, network connection and local control requirements.
    Ask only for missing setup information. The Bridge needs the TV's IP;
    the card needs the Home Assistant host reachable from my browser.
@@ -46,7 +47,8 @@ SECURITY.md before making changes. Use the published stable release.
 6. Verify the card shows TV On and test Home, volume and pointer movement
    in the TV browser. Then test power-off and Wake-on-LAN separately.
    Report each result as observed, failed or untested. Do not assume every
-   TV app accepts pointer or text input.
+   TV app accepts pointer or text input. If the pointer repeatedly returns
+   to the center, follow the README's pointer troubleshooting guidance.
 
 Preserve existing configuration and pairing data. Back up before replacing
 an installation; ask before removing an existing Bridge or changing shared
@@ -85,6 +87,7 @@ Install both parts: the **Bridge app** connects to the TV, and the **HACS Dashbo
 - Keep the TV, Home Assistant and the device displaying the dashboard on a network where they can reach each other. Turn on the TV for pairing and check the [device requirements](docs/COMPATIBILITY.md#connection-requirements).
 - Find the **TV IP and active interface's MAC** in the TV's network information or your router's device list. Find the **Home Assistant local IP/hostname** in the router or the address used to open its dashboard locally; a remote/cloud dashboard URL is not the Bridge address. A DHCP reservation can keep these addresses stable.
 - If you already have a Bridge or manual card installation, follow [updating or changing installation sources](docs/UPDATING.md) first. Avoid duplicate card resources or two Bridges using the same port.
+- This remote works independently of Home Assistant's built-in **LG webOS TV** integration. If the pointer repeatedly returns to the center while both are enabled, see [pointer troubleshooting](#pointer-returns-to-the-center).
 - If your dashboard uses **HTTPS**, plan a trusted WSS proxy route for the card. An HTTPS browser session can block the default plain WebSocket connection; see [SECURITY.md](SECURITY.md).
 
 Use this repository URL for both installations:
@@ -182,9 +185,18 @@ Once connected, the card shows **TV On** or **TV Off · Wake ready**. Power can 
 | **Invalid token** | Use the same token in the Bridge and card. The Bridge requires at least 40 characters. |
 | **TV offline** | Check the TV IP and network connectivity. Use Power to wake it; confirm the active interface's MAC and TV remote power-on settings. |
 | **Pairing prompt** | Keep the TV awake and approve Allow. Preserve the app's data when updating. |
+| **Pointer returns to the center** | Temporarily disable the built-in **LG webOS TV** integration for the affected TV and retest. See [details and affected features](#pointer-returns-to-the-center). |
 | **Text does not appear** | Focus a compatible text field on the TV. Netflix and YouTube may not accept external text input. |
 | **HTTPS dashboard cannot connect** | Browsers can block plain `ws://` from HTTPS pages. Use a trusted WSS proxy. |
 | **Card still shows an older layout** | Reload the browser and check that only the current HACS resource is registered. |
+
+### Pointer returns to the center
+
+On an LG StanbyME Max 2 setup, the pointer repeatedly returned to the center while this Bridge and Home Assistant's built-in **LG webOS TV** integration were both enabled. Disabling the built-in integration restored normal pointer movement. This workaround has been observed on that setup; it is not a requirement for every TV.
+
+If you experience this symptom, open **Settings → Devices & services → LG webOS TV** and temporarily disable the integration entry for the affected TV. Keep **LG webOS Remote Bridge** running, then test pointer movement across the screen in the TV browser.
+
+This remote's touchpad, power, volume and app controls work independently of the built-in integration. Disabling it makes its TV entities and notifications unavailable and affects automations that depend on them. If pointer movement improves and you do not need those features, you can leave the built-in integration disabled.
 
 ## Compatibility
 
