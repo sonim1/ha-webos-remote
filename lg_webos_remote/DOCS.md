@@ -4,6 +4,8 @@ The Bridge connects an LG webOS TV to the LG webOS Remote Dashboard card. Instal
 
 Compatible LG OLED, QNED, NanoCell, UHD and StanbyME webOS TVs are intended targets. The Bridge requires the TV's local control API over secure WebSocket port 3001. LG StanbyME Max 2 is the project-tested device; other models and individual features require validation. See [device compatibility](https://github.com/sonim1/ha-webos-remote/blob/main/docs/COMPATIBILITY.md).
 
+Home Assistant's built-in **LG webOS TV** integration is optional for this remote. If the pointer repeatedly returns to the center while both are enabled, see [pointer troubleshooting](#pointer-returns-to-the-center).
+
 ## Configuration
 
 ```yaml
@@ -49,3 +51,11 @@ With the TV on, confirm **TV On** and test Home, volume, and pointer movement in
 Preserve app configuration and data during updates. Use a trusted local network; plain `ws://` is unencrypted. HTTPS dashboards may require a WSS proxy. Do not expose the Bridge directly to the internet or share tokens/pairing keys.
 
 See the [installation guide](https://github.com/sonim1/ha-webos-remote#installation) and [update instructions](https://github.com/sonim1/ha-webos-remote/blob/main/docs/UPDATING.md).
+
+## Pointer returns to the center
+
+On an LG StanbyME Max 2 setup, the pointer repeatedly returned to the center while this Bridge and the built-in **LG webOS TV** integration were both enabled. Disabling the built-in integration restored normal movement. This workaround has been observed on that setup; it is not a requirement for every TV.
+
+If you experience this symptom, open **Settings → Devices & services → LG webOS TV** and temporarily disable the integration entry for the affected TV. Keep **LG webOS Remote Bridge** running and retest pointer movement in the TV browser.
+
+The Bridge and Dashboard card work independently of the built-in integration. Disabling it makes its TV entities and notifications unavailable and affects automations that depend on them. If the workaround helps and you do not need those features, you can leave the built-in integration disabled.
