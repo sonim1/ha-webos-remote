@@ -100,7 +100,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_native_pointer_session_is_opened_once_and_reused(self) -> None:
         self.bridge.online = True
-        self.bridge.client = Mock()
+        self.bridge.client = AsyncMock()
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory)
             save_pairing_key(data / 'webos-client-key.json', 'test-credential')
@@ -122,6 +122,70 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                 await self.bridge._disconnect_tv()
                 pointer.close.assert_awaited_once()
                 self.assertIsNone(self.bridge.pointer_session)
+
+    async def test_cancelled_tv_request_recovers_without_restarting_dashboard(self) -> None:
+        old = Mock()
+        old.disconnect = AsyncMock()
+        pending = asyncio.get_running_loop().create_future()
+        old.get_power_state.return_value = pending
+        self.bridge.client = old
+        self.bridge.online = True
+        replacement = AsyncMock()
+        replacement.client_key = 'test-credential'
+        replacement.get_apps.return_value = [{'id': 'gallery', 'title': 'Gallery'}]
+        async with connect(self.endpoint, proxy=None) as ws:
+            await self.authenticate(ws)
+            with patch.object(server, 'load_pairing_key', return_value='test-credential'), patch.object(
+                server.WebOsClient, 'create', new_callable=AsyncMock, return_value=replacement,
+            ):
+                loop = asyncio.create_task(self.bridge.connect_loop())
+                try:
+                    await asyncio.sleep(0)
+                    pending.cancel()
+                    async with asyncio.timeout(4):
+                        statuses = []
+                        while statuses != [False, True]:
+                            msg = json.loads(await ws.recv())
+                            if msg['type'] == 'status':
+                                statuses.append(msg['online'])
+                        await ws.send('{"type":"volume","action":"up"}')
+                        await ws.send('{"type":"status"}')
+                        while json.loads(await ws.recv())['type'] != 'status':
+                            pass
+                    old.disconnect.assert_awaited_once()
+                    replacement.volume_up.assert_awaited_once()
+                finally:
+                    loop.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await loop
+
+    async def test_cancelled_registration_probe_retries_with_fresh_client(self) -> None:
+        first, second = AsyncMock(), AsyncMock()
+        first.get_power_state.side_effect = asyncio.CancelledError
+        second.client_key = 'test-credential'
+        second.get_apps.return_value = [{'id': 'gallery', 'title': 'Gallery'}]
+        with patch.object(server, 'load_pairing_key', return_value='test-credential'), patch.object(
+            server.WebOsClient, 'create', new_callable=AsyncMock, side_effect=[first, second],
+        ), patch('server.asyncio.sleep', side_effect=[None, asyncio.CancelledError]):
+            with self.assertRaises(asyncio.CancelledError):
+                await self.bridge.connect_loop()
+        first.disconnect.assert_awaited_once()
+        self.assertTrue(self.bridge.online)
+        self.assertIs(self.bridge.client, second)
+
+    async def test_shutdown_during_probe_does_not_retry(self) -> None:
+        self.bridge.online = True
+        self.bridge.client = Mock()
+        pending = asyncio.get_running_loop().create_future()
+        self.bridge.client.get_power_state.return_value = pending
+        with patch.object(self.bridge, '_connect') as reconnect:
+            monitor = asyncio.create_task(self.bridge.connect_loop())
+            await asyncio.sleep(0)
+            monitor.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.wait_for(monitor, timeout=2)
+            self.assertTrue(pending.cancelled())
+            reconnect.assert_not_awaited()
 
     async def test_reconnect_reuses_json_key_without_opening_sqlite(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

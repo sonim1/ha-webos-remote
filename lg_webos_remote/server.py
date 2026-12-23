@@ -42,26 +42,33 @@ class LGWebOSRemoteServer:
         self.last_error = ''
 
     async def connect_loop(self):
+        failures = 0
         while True:
-            if not self.online:
-                try:
+            was_online = self.online
+            try:
+                if not was_online:
                     await self._connect()
-                except Exception as exc:
-                    reason = str(exc) if isinstance(exc, PairingError) else type(exc).__name__
-                    if reason != self.last_error:
-                        LOG.info('TV connection unavailable; retrying (%s)', reason[:180])
-                        self.last_error = reason
-                await asyncio.sleep(8)
-            else:
-                try:
+                else:
                     if not self.client or not self.client.is_connected():
                         raise ConnectionError('TV connection closed')
-                    # Lightweight state probe. Treat the TV as offline on errors.
                     await asyncio.wait_for(self.client.get_power_state(), timeout=4)
-                except Exception:
+            except (Exception, asyncio.CancelledError) as exc:
+                # bscpylgtv cancels pending replies when its socket closes.
+                # Only cancellation of the monitor itself means shutdown.
+                if asyncio.current_task().cancelling():
+                    raise
+                failures += 1
+                reason = str(exc) if isinstance(exc, PairingError) else type(exc).__name__
+                if reason != self.last_error or failures % 60 == 0:
+                    LOG.info('TV connection unavailable; retrying (%s, failures=%d)', reason[:180], failures)
+                    self.last_error = reason
+                if self.online:
                     self.online = False
-                    await self._notify_status()
                     await self._disconnect_tv()
+                    await self._notify_status()
+                await asyncio.sleep(1 if was_online else 8)
+            else:
+                failures = 0
                 await asyncio.sleep(8)
 
     async def _connect(self):
@@ -89,8 +96,8 @@ class LGWebOSRemoteServer:
             # The library may treat unexpected registration replies as success
             # when a cached key exists. Verify a real authenticated API call.
             await asyncio.wait_for(client.get_power_state(), timeout=5)
-        except Exception:
-            await client.disconnect()
+        except (Exception, asyncio.CancelledError):
+            await self._close_client(client)
             raise
         if client.client_key and client.client_key != key:
             save_pairing_key(key_path, client.client_key)
@@ -138,14 +145,20 @@ class LGWebOSRemoteServer:
             await self._send_pointer(f'type:move\ndx:{dx}\ndy:{dy}\n\n')
 
     async def _disconnect_tv(self):
-        await self._close_pointer()
         client = self.client
         self.client = None
+        await self._close_pointer()
         if client:
-            try:
-                await asyncio.wait_for(client.disconnect(), timeout=3)
-            except Exception:
-                pass
+            await self._close_client(client)
+
+    @staticmethod
+    async def _close_client(client):
+        try:
+            await asyncio.wait_for(client.disconnect(), timeout=3)
+        except (Exception, asyncio.CancelledError) as exc:
+            if asyncio.current_task().cancelling():
+                raise
+            LOG.warning('TV disconnect failed: %s', type(exc).__name__)
 
     async def _refresh_apps(self):
         if not self.client or not self.online:
@@ -208,7 +221,7 @@ class LGWebOSRemoteServer:
             await self._notify_status()
             return {'type':'notice','message':'Power command sent'}
         if not self.online or not self.client:
-            return {'type':'error','message':'TV is offline. Use the Power button to wake it.'}
+            return {'type':'error','message':'TV disconnected. Retrying automatically. If the TV is off, press Power.'}
         tv = self.client
         if kind == 'move':
             x = int_range(message.get('dx'), -250, 250)
@@ -292,13 +305,11 @@ class LGWebOSRemoteServer:
             self.connections.discard(ws)
 
     async def start(self):
-        loop=asyncio.create_task(self.connect_loop())
         try:
             async with serve(self.handle,'0.0.0.0',self.listen_port,max_size=8192,max_queue=16,compression=None,open_timeout=5) as _:
                 LOG.info('LG webOS Remote listening on port %d (local network only)',self.listen_port)
-                await asyncio.Future()
+                await self.connect_loop()
         finally:
-            loop.cancel()
             await self._disconnect_tv()
 
 

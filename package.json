@@ -1,6 +1,6 @@
 {
   "name": "ha-webos-remote",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": false,
   "description": "MIT-licensed LG webOS remote controller for Home Assistant",
   "type": "module",

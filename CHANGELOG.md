@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.2
+
+- Update **LG webOS Remote Bridge** in Home Assistant to get this fix. The dashboard card is unchanged. Keep the existing configuration and pairing data.
+- Fixed a case where losing the TV connection during a pending request stopped automatic reconnection until the Bridge restarted.
+- Retry one second after cleaning up a lost connection, then wait eight seconds between failed attempts. Report repeated failures periodically and clarify the dashboard message when the TV is unreachable.
+- Verified recovery and volume control over a local dashboard WebSocket with simulated TV responses. Physical TV testing is still pending.
+
 ## v1.0.1
 
 - Increased the touchpad minimum height from 178px to 196px.

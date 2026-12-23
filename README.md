@@ -4,7 +4,7 @@ A dashboard remote for LG webOS TVs with a Magic Touchpad, app shortcuts, Englis
 
 Designed for compatible **LG OLED, QNED, NanoCell, UHD and StanbyME webOS TVs**. See [device compatibility](docs/COMPATIBILITY.md) for requirements and tested hardware.
 
-**Current release: [v1.0.1](https://github.com/sonim1/ha-webos-remote/releases/tag/v1.0.1)** · **License: [MIT](LICENSE)**
+**Current release: [v1.0.2](https://github.com/sonim1/ha-webos-remote/releases/tag/v1.0.2)** · **License: [MIT](LICENSE)**
 
 ## Install with an AI agent
 
@@ -123,7 +123,7 @@ Use the MAC of the TV's active network interface (Ethernet or Wi-Fi) for Wake-on
 
 1. Open **HACS → ⋮ → Custom repositories**.
 2. Add the same repository URL, select **Dashboard**, and select **Add**.
-3. Search HACS for **LG webOS Remote for Home Assistant**, open it, select **Download**, choose **v1.0.1**, and confirm the download. Reload the browser when prompted.
+3. Search HACS for **LG webOS Remote for Home Assistant**, open it, select **Download**, choose **v1.0.2**, and confirm the download. Reload the browser when prompted.
 
 This project is installed as a custom repository; it is not in the HACS default catalog. See [HACS custom repositories](https://www.hacs.dev/docs/faq/custom_repositories/).
 
